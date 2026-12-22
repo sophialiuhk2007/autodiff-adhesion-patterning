@@ -1,24 +1,43 @@
-# Autodiff Adhesion Patterning: Salt-and-Pepper Core With Envelope
+# Learning Cell-Adhesion Energies with JAX Autodiff
 
-> **Limited preview.** This repository is a small public excerpt of my Summer 2026 research. That project
-> uses JAX automatic differentiation to learn the cell–cell adhesion energy matrix (**J-matrix**) that
-> produces a target multicellular configuration. The full codebase is private while the work is in progress.
+> **Limited preview** of Summer 2026 research in the Klein Lab (Harvard Medical School). The full project
+> learns adhesion energies for target structures with more than two cell types; that codebase is private
+> while the work is in progress.
 
-This repository contains the training script and model used for learning relative energy differences (**J-matrix**) for a salt-and-pepper/intermixed core of cell types 1 and 2 surrounded by a type-3 envelope. Here, we define a loss function that captures factors specific to this configuration. This bespoke loss function is an older approach from the early stages of a project aimed at learning **J-matrices** for configurations with more than 2 cell types.
+**Problem.** Cells sort themselves into tissues partly through differential adhesion: how strongly each pair
+of cell types sticks together. Given a target multicellular arrangement, which adhesion energies produce it?
+The forward direction (energies to pattern) is a stochastic simulation; the inverse direction has no closed form.
 
-The experiment code and notebook live in:
+**Method.** The adhesion energies form a symmetric **J-matrix** (here 3 cell types, 6 free entries:
+`J11, J12, J13, J22, J23, J33`). The simulation is written in JAX on top of
+[`jax-morph`](https://github.com/fmottes/jax-morph) (Mottes and Deshpande), so a loss on the final cell configuration can be
+differentiated through the whole simulation with respect to `J` and optimized by gradient descent (Optax,
+exponential learning-rate decay). This preview targets one configuration: a **salt-and-pepper core** of
+intermixed type-1 and type-2 cells inside a **type-3 envelope**, with a hand-designed loss for that pattern.
+
+**Result.** Starting from a random mix of 60 cells (type ratio 1:1:4), a forward simulation with the
+learned `J` moves the envelope cells outward and the core cells inward. The mean radius of each type
+goes from 1.49 / 1.47 / 1.46 (types 1 / 2 / 3) to **1.08 / 1.03 / 1.81**, and the pattern loss from
+-14.47 to -20.28 (from the figures in `visualizations.ipynb`).
+
+| Initial state | After simulation with the learned `J` |
+|---|---|
+| ![Initial random configuration](docs/figures/initial-state.png) | ![Final configuration: type-3 cells (red) form the envelope](docs/figures/final-state.png) |
+
+The learned `J` (run 0, 200 epochs) is `[3.20, 3.67, 0.91, 3.48, 0.80, 0.81]`: the type-1/2 core
+energies (`J11, J12, J22`) end well above the energies involving type 3 (`J13, J23, J33`).
+
+## Repository layout
 
 ```text
+jax_morph/                              # differentiable cell simulation package (from jax-morph)
 experiments/intermixed_envelope/
+  train_logged_patterns.py              # trains J and writes logs and models
+  pattern_istate_and_model.py           # initial state, trainable J model, cell-type sampling, loss
+  visualizations.ipynb                  # loads a trained run, renders states, loss curves and movies
+  trained_models/                       # the trained run used above
+docs/figures/                           # figures used in this README
 ```
-
-Important files:
-
-- `train_logged_patterns.py`: trains the model and writes logs/models.
-- `pattern_istate_and_model.py`: defines the initial state, trainable `J`
-  model, cell-type sampling, and loss.
-- `visualizations.ipynb`: loads the trained run and generates visualizations.
-- `trained_models/`: an example trained model.
 
 ## Installation
 
